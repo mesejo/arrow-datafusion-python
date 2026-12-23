@@ -117,6 +117,7 @@ use datafusion_proto::logical_plan::{DefaultLogicalExtensionCodec, LogicalExtens
 use datafusion_proto::physical_plan::{
     DefaultPhysicalExtensionCodec, PhysicalExtensionCodec, PhysicalProtoConverterExtension,
 };
+use datafusion_python_util::errors::py_err_to_datafusion_err;
 use pyo3::prelude::*;
 use pyo3::sync::PyOnceLock;
 use pyo3::types::{PyBytes, PyTuple};
@@ -1166,7 +1167,7 @@ pub(crate) fn try_encode_python_scalar_udf(node: &ScalarUDF, buf: &mut Vec<u8>) 
     };
 
     Python::attach(|py| -> Result<bool> {
-        let bytes = encode_python_scalar_udf(py, py_udf).map_err(to_datafusion_err)?;
+        let bytes = encode_python_scalar_udf(py, py_udf).map_err(py_err_to_datafusion_err)?;
         append_framed_payload(py, buf, PY_SCALAR_UDF_FAMILY, &bytes)?;
         Ok(true)
     })
@@ -1185,7 +1186,7 @@ pub(crate) fn try_decode_python_scalar_udf(buf: &[u8]) -> Result<Option<Arc<Scal
         else {
             return Ok(None);
         };
-        let udf = decode_python_scalar_udf(py, payload).map_err(to_datafusion_err)?;
+        let udf = decode_python_scalar_udf(py, payload).map_err(py_err_to_datafusion_err)?;
         Ok(Some(Arc::new(ScalarUDF::new_from_impl(udf))))
     })
 }
@@ -1393,7 +1394,7 @@ fn read_framed_payload<'a>(
     family: &[u8],
     kind: &str,
 ) -> Result<Option<&'a [u8]>> {
-    let py_version = current_python_version(py).map_err(to_datafusion_err)?;
+    let py_version = current_python_version(py).map_err(py_err_to_datafusion_err)?;
     strip_wire_header(buf, family, kind, py_version)
 }
 
@@ -1429,7 +1430,7 @@ pub(crate) fn try_encode_python_udwf(node: &WindowUDF, buf: &mut Vec<u8>) -> Res
     };
 
     Python::attach(|py| -> Result<bool> {
-        let bytes = encode_python_udwf(py, py_udf).map_err(to_datafusion_err)?;
+        let bytes = encode_python_udwf(py, py_udf).map_err(py_err_to_datafusion_err)?;
         append_framed_payload(py, buf, PY_WINDOW_UDF_FAMILY, &bytes)?;
         Ok(true)
     })
@@ -1444,7 +1445,7 @@ pub(crate) fn try_decode_python_udwf(buf: &[u8]) -> Result<Option<Arc<WindowUDF>
         else {
             return Ok(None);
         };
-        let udf = decode_python_udwf(py, payload).map_err(to_datafusion_err)?;
+        let udf = decode_python_udwf(py, payload).map_err(py_err_to_datafusion_err)?;
         Ok(Some(Arc::new(WindowUDF::new_from_impl(udf))))
     })
 }
@@ -1514,7 +1515,7 @@ pub(crate) fn try_encode_python_udaf(node: &AggregateUDF, buf: &mut Vec<u8>) -> 
     };
 
     Python::attach(|py| -> Result<bool> {
-        let bytes = encode_python_udaf(py, py_udf).map_err(to_datafusion_err)?;
+        let bytes = encode_python_udaf(py, py_udf).map_err(py_err_to_datafusion_err)?;
         append_framed_payload(py, buf, PY_AGG_UDF_FAMILY, &bytes)?;
         Ok(true)
     })
@@ -1529,7 +1530,7 @@ pub(crate) fn try_decode_python_udaf(buf: &[u8]) -> Result<Option<Arc<AggregateU
         else {
             return Ok(None);
         };
-        let udf = decode_python_udaf(py, payload).map_err(to_datafusion_err)?;
+        let udf = decode_python_udaf(py, payload).map_err(py_err_to_datafusion_err)?;
         Ok(Some(Arc::new(AggregateUDF::new_from_impl(udf))))
     })
 }

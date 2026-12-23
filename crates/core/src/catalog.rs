@@ -29,6 +29,7 @@ use datafusion::datasource::TableProvider;
 use datafusion_ffi::catalog_provider::FFI_CatalogProvider;
 use datafusion_ffi::proto::logical_extension_codec::FFI_LogicalExtensionCodec;
 use datafusion_ffi::schema_provider::FFI_SchemaProvider;
+use datafusion_python_util::errors::py_err_to_datafusion_err;
 use datafusion_python_util::{
     CapsuleGetterArg, call_capsule_getter, create_logical_extension_capsule,
     ffi_logical_codec_from_pycapsule, wait_for_future,
@@ -382,7 +383,7 @@ impl SchemaProvider for RustWrappedPySchemaProvider {
             let provider = self.schema_provider.bind(py);
             let _ = provider
                 .call_method1("register_table", (name, py_table))
-                .map_err(to_datafusion_err)?;
+                .map_err(py_err_to_datafusion_err)?;
             // Since the definition of `register_table` says that an error
             // will be returned if the table already exists, there is no
             // case where we want to return a table provider as output.
@@ -486,7 +487,7 @@ impl CatalogProvider for RustWrappedPyCatalogProvider {
                 Some(wrapped_schema) => wrapped_schema.schema_provider.as_any(),
                 None => &PySchema::new_from_parts(schema, self.codec.clone())
                     .into_py_any(py)
-                    .map_err(to_datafusion_err)?,
+                    .map_err(py_err_to_datafusion_err)?,
             };
 
             let provider = self.catalog_provider.bind(py);

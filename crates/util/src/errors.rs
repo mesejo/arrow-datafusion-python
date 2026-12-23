@@ -22,8 +22,8 @@ use std::fmt::Debug;
 use datafusion::arrow::error::ArrowError;
 use datafusion::error::DataFusionError as InnerDataFusionError;
 use prost::EncodeError;
-use pyo3::PyErr;
 use pyo3::exceptions::{PyException, PyValueError};
+use pyo3::{PyErr, Python};
 
 pub type PyDataFusionResult<T> = std::result::Result<T, PyDataFusionError>;
 
@@ -70,6 +70,9 @@ impl From<PyDataFusionError> for PyErr {
     fn from(err: PyDataFusionError) -> PyErr {
         match err {
             PyDataFusionError::PythonError(py_err) => py_err,
+            PyDataFusionError::ExecutionError(ref e) => {
+                find_py_err(e.as_ref()).unwrap_or_else(|| PyException::new_err(err.to_string()))
+            }
             _ => PyException::new_err(err.to_string()),
         }
     }
@@ -97,12 +100,20 @@ pub fn to_datafusion_err(e: impl Debug) -> InnerDataFusionError {
     InnerDataFusionError::Execution(format!("{e:?}"))
 }
 
+pub fn py_err_to_datafusion_err(e: PyErr) -> InnerDataFusionError {
+    InnerDataFusionError::External(Box::new(e))
+}
+
+/// Find the original Python exception in an error's source chain, if any.
+fn find_py_err(err: &(dyn Error + 'static)) -> Option<PyErr> {
+    std::iter::successors(Some(err), |&e| e.source())
+        .find_map(|e| e.downcast_ref::<PyErr>())
+        .map(|e| Python::attach(|py| e.clone_ref(py)))
+}
+
 pub fn from_datafusion_error(err: InnerDataFusionError) -> PyErr {
-    match err {
-        InnerDataFusionError::External(boxed) => match boxed.downcast::<PyErr>() {
-            Ok(py_err) => *py_err,
-            Err(original_boxed) => PyValueError::new_err(format!("{original_boxed}")),
-        },
-        _ => PyValueError::new_err(format!("{err}")),
-    }
+    find_py_err(&err).unwrap_or_else(|| match err {
+        InnerDataFusionError::External(e) => PyValueError::new_err(e.to_string()),
+        _ => PyValueError::new_err(err.to_string()),
+    })
 }

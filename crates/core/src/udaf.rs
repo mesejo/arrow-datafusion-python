@@ -28,6 +28,7 @@ use datafusion::logical_expr::{
     Accumulator, AccumulatorFactoryFunction, AggregateUDF, AggregateUDFImpl, Signature, Volatility,
 };
 use datafusion_ffi::udaf::FFI_AggregateUDF;
+use datafusion_python_util::errors::py_err_to_datafusion_err;
 use datafusion_python_util::{
     CapsuleGetterArg, call_capsule_getter, parse_volatility, validate_pycapsule,
 };
@@ -125,7 +126,7 @@ impl Accumulator for RustAccumulator {
                 .iter()
                 .map(|arg| arg.to_data().to_pyarrow(py).unwrap())
                 .collect::<Vec<_>>();
-            let py_args = PyTuple::new(py, py_args).map_err(to_datafusion_err)?;
+            let py_args = PyTuple::new(py, py_args).map_err(py_err_to_datafusion_err)?;
 
             // 2. call function
             self.accum
